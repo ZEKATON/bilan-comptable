@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Le Bilan Comptable — Présentation interactive</title>
+<style>
+  :root {
+    --bleu: #0f2a4a;
+    --bleu-clair: #1d4e89;
+    --ocre: #d9942b;
+    --ocre-clair: #f3d9ae;
+    --fond: #f6f4ef;
+    --blanc: #ffffff;
+    --texte: #1c2530;
+    --vert: #2e8b57;
+    --rouge: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+    background: var(--fond);
+    color: var(--texte);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--bleu);
+    color: var(--blanc);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 600; }
+  .timer {
+    font-variant-numeric: tabular-nums;
+    background: var(--bleu-clair);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: .95rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .timer.on { background: var(--ocre); color: var(--bleu); }
+  #progress { height: 5px; background: #ddd6c8; }
+  #progress div { height: 100%; width: 0%; background: var(--ocre); transition: width .35s ease; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .slide {
+    display: none;
+    width: min(860px, 100%);
+    background: var(--blanc);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(15,42,74,.12);
+    padding: 40px 48px;
+    animation: fadein .4s ease;
+    max-height: calc(100vh - 190px);
+    overflow-y: auto;
+  }
+  .slide.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .slide h2 {
+    color: var(--bleu);
+    font-size: 1.6rem;
+    margin-bottom: 6px;
+    border-bottom: 3px solid var(--ocre);
+    display: inline-block;
+    padding-bottom: 4px;
+  }
+  .slide .tag {
+    font-size: .78rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--bleu-clair);
+    margin-bottom: 16px;
+    font-weight: 600;
+  }
+  .slide p, .slide li { line-height: 1.65; font-size: 1.02rem; }
+  .slide ul { margin: 10px 0 10px 22px; }
+  .cols { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 16px; }
+  .cols > div { flex: 1; min-width: 240px; }
+  .carte {
+    background: var(--fond);
+    border-left: 4px solid var(--ocre);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-top: 10px;
+  }
+  .carte h3 { color: var(--bleu-clair); font-size: 1rem; margin-bottom: 6px; }
+  .note {
+    margin-top: 16px;
+    background: var(--ocre-clair);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: .95rem;
+  }
+  .equilibre { text-align: center; margin: 24px 0 8px; font-size: 1.5rem; font-weight: 700; color: var(--bleu); }
+  .equilibre span { color: var(--ocre); }
+  table.bilan { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .98rem; }
+  table.bilan th, table.bilan td { padding: 8px 10px; text-align: left; }
+  table.bilan th { background: var(--bleu); color: var(--blanc); }
+  table.bilan td.num, table.bilan th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.bilan tr:nth-child(even) td { background: #faf8f3; }
+  table.bilan tfoot td { font-weight: 700; color: var(--bleu); border-top: 2px solid var(--ocre); }
+  .nav { display: flex; justify-content: center; gap: 14px; padding: 14px 0 20px; align-items: center; }
+  button.btn {
+    background: var(--bleu); color: var(--blanc); border: none;
+    padding: 10px 22px; border-radius: 24px; font-size: 1rem;
+    cursor: pointer; transition: background .2s;
+  }
+  button.btn:hover:not(:disabled) { background: var(--bleu-clair); }
+  button.btn:disabled { opacity: .35; cursor: default; }
+  button.btn.ocre { background: var(--ocre); color: var(--bleu); }
+  button.btn.ocre:hover { background: #e6a845; }
+  #dots { display: flex; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #cfc7b6; cursor: pointer; transition: background .2s; }
+  .dot.on { background: var(--ocre); }
+  .items { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; min-height: 54px; }
+  .item {
+    background: var(--fond); border: 2px solid var(--bleu-clair);
+    border-radius: 10px; padding: 8px 14px; cursor: grab;
+    font-size: .95rem; user-select: none; transition: transform .15s, opacity .2s;
+  }
+  .item:active { cursor: grabbing; }
+  .item.dragging { opacity: .4; }
+  .zones { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px; }
+  .zone {
+    flex: 1; min-width: 250px; border: 3px dashed var(--bleu-clair);
+    border-radius: 12px; padding: 14px; min-height: 150px;
+    background: #fbfaf6; transition: background .2s, border-color .2s;
+  }
+  .zone.over { background: var(--ocre-clair); border-color: var(--ocre); }
+  .zone h3 { color: var(--bleu); text-align: center; margin-bottom: 10px; }
+  .zone .items { min-height: 40px; margin: 0; }
+  .zone .item { border-color: var(--ocre); }
+  .zone .item.correct { border-color: var(--vert); background: #e8f5ee; }
+  .zone .item.wrong { border-color: var(--rouge); background: #fdecea; animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px);} 75% { transform: translateX(4px);} }
+  #quizMsg { min-height: 26px; font-weight: 600; margin-top: 12px; }
+  #quizMsg.ok { color: var(--vert); }
+  #quizMsg.ko { color: var(--rouge); }
+  .photo-demo { text-align: center; padding: 20px 0; }
+  .photo-box {
+    display: inline-block; padding: 26px 34px; border-radius: 14px;
+    background: var(--fond); border: 2px solid var(--bleu-clair);
+    font-size: 1.1rem; cursor: pointer;
+  }
+  .photo-box.flashed { animation: flash .8s; }
+  @keyframes flash {
+    0% { background: var(--fond); }
+    15% { background: #ffffff; box-shadow: 0 0 30px #fff7d6; }
+    100% { background: var(--fond); }
+  }
+  .legend { font-size: .85rem; color: #6b7280; margin-top: 10px; }
+  footer { text-align: center; font-size: .78rem; color: #8a8474; padding: 8px 0 14px; }
+  kbd { background: #eee7d8; border-radius: 4px; padding: 1px 6px; font-size: .8em; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Le Bilan Comptable · les mots clés</h1>
+  <div class="timer" id="timer" title="Cliquer pour démarrer / mettre en pause">▶ 6:00 / 6:00</div>
+</header>
+<div id="progress"><div></div></div>
+
+<main>
+
+  <section class="slide active">
+    <div class="tag">Présentation interactive · ~ 6 minutes</div>
+    <h2>Le Bilan Comptable</h2>
+    <p style="margin-top:12px;">Les mots clés pour tout comprendre, à travers le cas concret de la <strong>fromagerie de M. Martin</strong>.</p>
+    <div class="cols">
+      <div class="carte"><h3>Comment naviguer</h3>
+        <ul>
+          <li>Boutons <strong>Précédent / Suivant</strong></li>
+          <li>Touches <kbd>←</kbd> et <kbd>→</kbd> du clavier</li>
+          <li>Les petits points en bas de page</li>
+        </ul>
+      </div>
+      <div class="carte"><h3>Minuteur</h3>
+        <p>Le minuteur en haut à droite suit le rythme des 6 minutes. Cliquez dessus pour démarrer ou mettre en pause.</p>
+      </div>
+    </div>
+    <div class="note">💡 Certaines diapositives contiennent des interactions : cliquez, faites glisser, testez&nbsp;!</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Définition</div>
+    <h2>Le bilan, une photo à un instant T</h2>
+    <div class="photo-demo">
+      <div class="photo-box" id="photoBox">📷 Cliquez pour prendre la photo du patrimoine (31 décembre)</div>
+document.getElementById('photoLegend').textContent = "📸 Flash ! La situation au 31 décembre est figée : c'est le bilan.";
+    </div>
+    <ul>
+      <li>Pris <strong>une fois par an</strong>, à la clôture de l'exercice</li>
+      <li>Il répond à deux questions : <strong>que possède</strong> l'entreprise ? <strong>Comment</strong> l'a-t-elle financé ?</li>
+    </ul>
+    <div class="note">🆚 Contrairement au <strong>compte de résultat</strong>, qui filme l'activité sur une année : bilan = photo, compte de résultat = vidéo.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">La règle d'or</div>
+    <h2>Une balance à deux plateaux</h2>
+    <div class="equilibre">ACTIF <span>⬌</span> PASSIF</div>
+    <div class="cols">
+      <div class="carte"><h3>Actif = les emplois</h3><p>Ce que l'entreprise <strong>possède</strong> : biens et droits.</p></div>
+      <div class="carte"><h3>Passif = les ressources</h3><p><strong>D'où vient</strong> l'argent qui a permis de les acheter.</p></div>
+    </div>
+    <div class="note">⚖️ Chaque euro à gauche provient forcément de quelque part, listé à droite. Si Actif ≠ Passif, il y a une erreur.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Côté gauche</div>
+    <h2>L'Actif : ce que M. Martin possède</h2>
+    <div class="cols">
+      <div class="carte"><h3>Actif immobilisé (plus d'un an)</h3>
+        <ul><li>Le local de la fromagerie</li><li>Les cuves et la chambre froide</li><li>La camionnette de livraison</li></ul>
+      </div>
+      <div class="carte"><h3>Actif circulant (moins d'un an)</h3>
+        <ul><li>Les fromages en stock</li><li>Les créances clients</li><li>L'argent sur le compte bancaire</li></ul>
+      </div>
+    </div>
+    <div class="note">🔄 « Circulant » : ça entre, ça sort, ça se transforme en encaissements.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Côté droit</div>
+    <h2>Le Passif : d'où vient l'argent</h2>
+    <div class="cols">
+      <div class="carte"><h3>Capitaux propres (l'argent des propriétaires)</h3>
+        <ul><li>L'apport de M. Martin à la création</li><li>Les bénéfices conservés</li></ul>
+      </div>
+      <div class="carte"><h3>Dettes (l'argent des tiers)</h3>
+        <ul><li>L'emprunt bancaire</li><li>Les dettes fournisseurs</li><li>Les dettes fiscales et sociales</li></ul>
+      </div>
+    </div>
+    <div class="note">➕ Capitaux propres + Dettes = Total du passif = Total de l'actif.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Mise en pratique</div>
+    <h2>Le bilan chiffré de la fromagerie</h2>
+    <table class="bilan">
+      <thead><tr><th>ACTIF (emplois)</th><th class="num">Montant</th><th>PASSIF (ressources)</th><th class="num">Montant</th></tr></thead>
+      <tbody>
+        <tr><td>Local</td><td class="num">150 000 €</td><td>Apport de M. Martin</td><td class="num">100 000 €</td></tr>
+        <tr><td>Matériel (cuves, froid)</td><td class="num">80 000 €</td><td>Emprunt bancaire</td><td class="num">120 000 €</td></tr>
+        <tr><td>Stocks de fromages</td><td class="num">20 000 €</td><td>Dettes fournisseurs</td><td class="num">40 000 €</td></tr>
+        <tr><td>Banque</td><td class="num">10 000 €</td><td></td><td class="num"></td></tr>
+      </tbody>
+      <tfoot><tr><td>Total</td><td class="num">260 000 €</td><td>Total</td><td class="num">260 000 €</td></tr></tfoot>
+    </table>
+    <div class="note">✅ L'équilibre est parfait : chaque bien possédé est financé, euro pour euro.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">À vous de jouer</div>
+    <h2>Quiz : classez chaque poste dans la bonne case</h2>
+    <p style="font-size:.9rem;color:#6b7280;">Glissez-déposez, ou cliquez un poste puis une zone :</p>
+    <div class="items" id="quizPool"></div>
+    <div class="zones">
+      <div class="zone" data-zone="actif"><h3>🏢 ACTIF</h3><div class="items"></div></div>
+      <div class="zone" data-zone="passif"><h3>💰 PASSIF</h3><div class="items"></div></div>
+    </div>
+    <div id="quizMsg"></div>
+    <div style="margin-top:12px;"><button class="btn ocre" id="quizReset">Réinitialiser</button></div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Vocabulaire avancé</div>
+    <h2>Actif net et trésorerie</h2>
+    <div class="equilibre">Actif net = Actif total − Dettes</div>
+    <p style="text-align:center;font-size:1.15rem;">260 000 € − 160 000 € = <strong style="color:var(--ocre);">100 000 €</strong></p>
+    <p style="margin-top:8px;">C'est exactement l'apport de M. Martin : <strong>la richesse qui revient aux propriétaires</strong>.</p>
+    <div class="note">⚠️ Méfiance : un gros bilan ne garantit pas du cash. Une richesse bloquée en stocks ou en créances non payées peut cacher une trésorerie tendue.</div>
+  </section>
+
+  <section class="slide">
+    <div class="tag">Synthèse</div>
+    <h2>À retenir en 5 points</h2>
+    <ul style="margin-top:14px;">
+      <li><strong>BILAN</strong> = photo du patrimoine</li>
+      <li><strong>ACTIF</strong> = les emplois, ce que l'on possède</li>
+      <li><strong>PASSIF</strong> = les ressources, qui a financé</li>
+      <li><strong>ACTIF = PASSIF</strong>, toujours</li>
+      <li>Les 4 cases : <strong>immobilisé / circulant</strong> · <strong>capitaux propres / dettes</strong></li>
+    </ul>
+    <div class="note">🎯 Prochaine étape : le <strong>compte de résultat</strong>, la « vidéo » de l'activité qui complète cette photo.</div>
+  </section>
+
+</main>
+
+<div class="nav">
+  <button class="btn" id="prev">← Précédent</button>
+  <div id="dots"></div>
+  <button class="btn" id="next">Suivant →</button>
+</div>
+
+<footer>Flèches ← → pour naviguer · Cliquez sur le minuteur pour démarrer · 9 diapositives · ~ 6 minutes</footer>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var current = 0;
+  var dotsWrap = document.getElementById('dots');
+
+  slides.forEach(function (_, i) {
+    var d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' on' : '');
+    d.title = 'Diapositive ' + (i + 1);
+    d.addEventListener('click', function () { go(i); });
+    dotsWrap.appendChild(d);
+  });
+
+  function go(i) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === current); });
+    Array.prototype.forEach.call(dotsWrap.children, function (d, k) { d.classList.toggle('on', k === current); });
+    document.getElementById('prev').disabled = current === 0;
+    document.getElementById('next').disabled = current === slides.length - 1;
+    document.getElementById('progress').firstElementChild.style.width = ((current + 1) / slides.length * 100) + '%';
+  }
+
+  document.getElementById('prev').addEventListener('click', function () { go(current - 1); });
+  document.getElementById('next').addEventListener('click', function () { go(current + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') go(current + 1);
+    if (e.key === 'ArrowLeft') go(current - 1);
+  });
+
+  var total = 360, left = total, running = false, iv = null;
+  var timerEl = document.getElementById('timer');
+  function fmt(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function render() {
+    timerEl.textContent = (running ? '⏸ ' : '▶ ') + fmt(left) + ' / 6:00';
+    timerEl.classList.toggle('on', running);
+  }
+  timerEl.addEventListener('click', function () {
+    running = !running;
+    if (running) {
+      iv = setInterval(function () {
+        if (left > 0) { left--; render(); }
+        else { running = false; clearInterval(iv); timerEl.textContent = '⏱ 0:00 — temps écoulé !'; timerEl.classList.remove('on'); }
+      }, 1000);
+    } else { clearInterval(iv); }
+    render();
+  });
+  render();
+
+  var pb = document.getElementById('photoBox');
+  pb.addEventListener('click', function () {
+    pb.classList.remove('flashed'); void pb.offsetWidth; pb.classList.add('flashed');
+    document.getElementById('photoLegend').textContent = "📸 Flash ! La situation au 31 décembre est figée : c'est le bilan.";
+  });
+
+  var data = [
+    { t: 'Local de la fromagerie', z: 'actif' },
+    { t: 'Emprunt bancaire', z: 'passif' },
+    { t: 'Stocks de fromages', z: 'actif' },
+    { t: 'Apport de M. Martin', z: 'passif' },
+    { t: 'Créance sur un client', z: 'actif' },
+    { t: 'Facture fournisseur non payée', z: 'passif' },
+    { t: 'Solde du compte bancaire', z: 'actif' },
+    { t: 'Dettes sociales (URSSAF)', z: 'passif' }
+  ];
+  var pool = document.getElementById('quizPool');
+  var msg = document.getElementById('quizMsg');
+  var dragEl = null, selected = null;
+
+  function makeItem(d) {
+    var el = document.createElement('div');
+    el.className = 'item';
+    el.textContent = d.t;
+    el.draggable = true;
+    el.dataset.zone = d.z;
+    el.addEventListener('dragstart', function () { dragEl = el; el.classList.add('dragging'); });
+    el.addEventListener('dragend', function () { el.classList.remove('dragging'); });
+    el.addEventListener('click', function () {
+      selected = el;
+      Array.prototype.forEach.call(document.querySelectorAll('.item'), function (i) { i.style.outline = ''; });
+      el.style.outline = '3px solid #d9942b';
+    });
+    return el;
+  }
+
+  function resetQuiz() {
+    pool.innerHTML = '';
+    document.querySelectorAll('.zone .items').forEach(function (z) { z.innerHTML = ''; });
+    data.forEach(function (d) { pool.appendChild(makeItem(d)); });
+    msg.textContent = ''; msg.className = '';
+    selected = null; dragEl = null;
+  }
+
+  function place(item, zone) {
+    zone.querySelector('.items').appendChild(item);
+    item.style.outline = '';
+    item.classList.remove('correct', 'wrong');
+    if (item.dataset.zone === zone.dataset.zone) { item.classList.add('correct'); }
+    else { item.classList.add('wrong'); }
+    checkAll();
+    selected = null;
+  }
+
+  function checkAll() {
+    var items = document.querySelectorAll('#quizPool .item, .zone .item');
+    var done = 0, ok = 0;
+    items.forEach(function (i) {
+      var z = i.closest('.zone');
+      if (z) {
+        done++;
+        if (i.dataset.zone === z.dataset.zone) ok++;
+      }
+    });
+    if (done === items.length && done > 0) {
+      if (ok === items.length) { msg.textContent = '🎉 Parfait ! 8/8 : vous maîtrisez les bases du bilan.'; msg.className = 'ok'; }
+      else { msg.textContent = 'Il y a ' + (items.length - ok) + ' erreur(s). Les postes en rouge sont mal classés — replacez-les !'; msg.className = 'ko'; }
+    } else {
+      msg.textContent = 'Postes classés : ' + done + ' / ' + items.length;
+      msg.className = '';
+    }
+  }
+
+  document.querySelectorAll('.zone').forEach(function (zone) {
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('over'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('over'); });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault(); zone.classList.remove('over');
+      if (dragEl) place(dragEl, zone);
+    });
+    zone.addEventListener('click', function () { if (selected) place(selected, zone); });
+  });
+
+  document.getElementById('quizReset').addEventListener('click', resetQuiz);
+  resetQuiz();
+
+  go(0);
+})();
+</script>
+</body>
+</html>
